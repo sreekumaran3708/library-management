@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LibraryOS</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Caveat:wght@400;600;700&family=DM+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* ━━━ LIGHT THEME ━━━ */
+:root{
+  --ink:#1a1208;--paper:#f5f0e6;--cream:#ede7d5;
+  --gold:#c9a84c;--gold-l:#e8c97a;--gold-d:#a87c2a;
+  --rust:#b94a2c;--sage:#4a7c59;--spine:#2b1d0e;
+  --sh:rgba(42,28,14,.18);
+  --nav-bg:rgba(237,231,213,.82);--panel-bg:rgba(255,255,255,.9);
+  --main-bg:rgba(245,240,230,.6);--input-bg:rgba(250,248,243,.95);
+  --border:#ddd3b8;--text-muted:#6a5a3a;--fs:16px;
+}
+/* ━━━ DARK THEME ━━━ */
+body.dark{
+  --ink:#e8dfc6;--paper:#120e08;--cream:#1e1508;
+  --spine:#c9a84c;--gold:#e8c97a;--gold-l:#f5dfa0;--gold-d:#c9a84c;
+  --sh:rgba(0,0,0,.4);
+  --nav-bg:rgba(20,14,6,.88);--panel-bg:rgba(26,18,8,.92);
+  --main-bg:rgba(14,9,3,.65);--input-bg:rgba(30,22,10,.9);
+  --border:rgba(201,168,76,.22);--text-muted:#a08a5a;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:var(--fs)}
+body{font-family:'Lora',serif;background:var(--paper);color:var(--ink);min-height:100vh;overflow-x:hidden;transition:background .3s,color .3s}
+
+/* canvas */
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* ━━━ LOCK ━━━ */
+#lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(8,5,1,.74);backdrop-filter:blur(2px)}
+.lock-box{position:relative;z-index:1;background:rgba(245,240,230,.07);border:1px solid rgba(201,168,76,.35);border-radius:20px;padding:50px 56px 44px;text-align:center;backdrop-filter:blur(16px);box-shadow:0 32px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(201,168,76,.18);width:min(420px,90vw);animation:boxIn .7s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes boxIn{from{opacity:0;transform:scale(.85) translateY(24px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.lock-icon{font-size:3.2rem;display:block;animation:bob 2.5s ease-in-out infinite;filter:drop-shadow(0 0 22px rgba(201,168,76,.6))}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.lock-title{font-family:'Playfair Display',serif;font-size:2.1rem;color:#e8c97a;letter-spacing:.05em;margin-top:8px;text-shadow:0 2px 24px rgba(201,168,76,.35)}
+.lock-sub{font-family:'Caveat',cursive;font-size:1.1rem;color:rgba(232,201,122,.55);margin-top:3px;margin-bottom:28px}
+.lock-input{width:100%;background:rgba(245,240,230,.1);border:1.5px solid rgba(201,168,76,.45);border-radius:10px;color:#e8c97a;font-family:'DM Mono',monospace;font-size:1.25rem;letter-spacing:.18em;text-align:center;padding:14px 16px;outline:none;transition:border-color .2s,box-shadow .2s;margin-bottom:14px}
+.lock-input:focus{border-color:#c9a84c;box-shadow:0 0 0 3px rgba(201,168,76,.2)}
+.lock-input.shake{animation:shake .4s ease;border-color:#b94a2c!important}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.lock-hint{font-family:'Caveat',cursive;font-size:.97rem;color:rgba(232,201,122,.38);margin-bottom:22px}
+.lock-hint strong{color:rgba(232,201,122,.62)}
+.lock-btn{width:100%;background:linear-gradient(135deg,#c9a84c 0%,#a87c2a 100%);color:#1a1208;font-family:'Playfair Display',serif;font-size:1.05rem;font-weight:700;letter-spacing:.07em;border:none;border-radius:10px;padding:14px;cursor:pointer;box-shadow:0 4px 20px rgba(201,168,76,.35);transition:transform .15s,box-shadow .15s}
+.lock-btn:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(201,168,76,.5)}
+.lock-err{font-family:'Caveat',cursive;font-size:1.05rem;color:#f4a07a;min-height:24px;margin-top:12px}
+.lock-out{animation:lkOut .5s ease-in both}
+@keyframes lkOut{to{opacity:0;transform:scale(1.04);pointer-events:none}}
+
+/* ━━━ TOAST ━━━ */
+#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%) translateY(-18px);background:linear-gradient(135deg,var(--spine),#3d2a10);border:1px solid var(--gold);border-radius:50px;padding:12px 28px;color:var(--gold-l);font-family:'Playfair Display',serif;font-size:.98rem;font-style:italic;z-index:5000;opacity:0;pointer-events:none;white-space:nowrap;display:flex;align-items:center;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#toast.show{animation:tIn .5s cubic-bezier(.34,1.56,.64,1) forwards,tOut .4s ease 3.6s forwards}
+@keyframes tIn{to{opacity:1;transform:translateX(-50%) translateY(0)}}
+@keyframes tOut{to{opacity:0;transform:translateX(-50%) translateY(-18px)}}
+
+/* ━━━ APP ━━━ */
+#app{position:relative;z-index:1;display:none}
+#app.on{display:block}
+
+header{background:var(--spine);color:var(--gold);padding:13px 26px;display:flex;align-items:center;gap:13px;box-shadow:0 4px 24px var(--sh);position:sticky;top:0;z-index:100;transition:background .3s}
+header h1{font-family:'Playfair Display',serif;font-size:1.42rem;letter-spacing:.04em}
+header h1 em{font-style:italic;color:var(--gold-l)}
+.hdr-r{margin-left:auto;display:flex;align-items:center;gap:9px}
+#dbs{font-family:'DM Mono',monospace;font-size:.67rem;background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.4);color:var(--gold-l);padding:4px 11px;border-radius:20px}
+.icon-btn{background:none;border:none;cursor:pointer;font-size:1.15rem;color:var(--gold);width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.icon-btn:hover{background:rgba(201,168,76,.2)}
+
+.shell{display:grid;grid-template-columns:210px 1fr;min-height:calc(100vh - 54px)}
+
+/* sidebar */
+nav{background:var(--nav-bg);border-right:2px solid var(--border);padding:18px 0;display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(5px);transition:background .3s}
+nav .sec{font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.14em;color:var(--text-muted);padding:13px 17px 3px;text-transform:uppercase}
+nav button{display:flex;align-items:center;gap:9px;background:none;border:none;cursor:pointer;font-family:'Lora',serif;font-size:.86rem;color:var(--ink);padding:9px 17px;text-align:left;border-left:3px solid transparent;transition:all .18s}
+nav button:hover{background:rgba(201,168,76,.12)}
+nav button.active{border-left-color:var(--gold);background:rgba(201,168,76,.2);font-weight:600;color:var(--spine)}
+body.dark nav button.active{color:var(--gold-l)}
+nav button .ic{width:19px;text-align:center;font-size:.95rem}
+
+/* main */
+main{padding:26px 30px;display:flex;flex-direction:column;gap:18px;background:var(--main-bg);backdrop-filter:blur(3px);transition:background .3s}
+.page{display:none;flex-direction:column;gap:18px}
+.page.active{display:flex}
+.ph{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}
+.pt{font-family:'Playfair Display',serif;font-size:1.7rem;color:var(--spine)}
+body.dark .pt{color:var(--gold-l)}
+
+/* panel */
+.panel{background:var(--panel-bg);border:1px solid var(--border);border-radius:8px;padding:18px 21px;box-shadow:0 2px 14px rgba(0,0,0,.07);backdrop-filter:blur(4px);transition:background .3s,border-color .3s}
+.panel h3{font-family:'Playfair Display',serif;font-size:.98rem;color:var(--spine);margin-bottom:13px;padding-bottom:9px;border-bottom:1px solid var(--border)}
+body.dark .panel h3{color:var(--gold-l)}
+
+/* stats */
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.sc{background:linear-gradient(135deg,var(--spine) 0%,#3d2a10 100%);color:var(--paper);border-radius:10px;padding:16px 18px;position:relative;overflow:hidden}
+body.dark .sc{background:linear-gradient(135deg,#1e1508,#2e1f0a);border:1px solid rgba(201,168,76,.22)}
+.sc::after{content:'';position:absolute;right:-13px;top:-13px;width:68px;height:68px;background:rgba(201,168,76,.1);border-radius:50%}
+.sc .lb{font-family:'DM Mono',monospace;font-size:.62rem;letter-spacing:.1em;color:var(--gold-l);text-transform:uppercase}
+.sc .vl{font-family:'Playfair Display',serif;font-size:1.95rem;line-height:1.1;margin-top:4px}
+
+/* forms */
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.f{display:flex;flex-direction:column;gap:5px}
+.f.full{grid-column:1/-1}
+label{font-family:'DM Mono',monospace;font-size:.67rem;letter-spacing:.05em;color:var(--text-muted)}
+input,select,textarea{font-family:'Lora',serif;font-size:.86rem;padding:8px 10px;border:1.5px solid var(--border);border-radius:5px;background:var(--input-bg);color:var(--ink);outline:none;transition:border-color .18s,background .3s}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+textarea{resize:vertical;min-height:58px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;font-family:'Lora',serif;font-size:.85rem;font-weight:600;padding:8px 17px;border-radius:5px;border:none;cursor:pointer;transition:all .18s}
+.bp{background:var(--spine);color:var(--gold)}.bp:hover{opacity:.88}
+body.dark .bp{background:#c9a84c;color:#1a1208}
+.bg{background:var(--gold);color:var(--spine)}.bg:hover{background:var(--gold-l)}
+.bd{background:var(--rust);color:#fff;padding:5px 11px;font-size:.76rem}.bd:hover{background:#9a3a1e}
+.bs{background:var(--sage);color:#fff;padding:5px 11px;font-size:.76rem}.bs:hover{background:#3a6347}
+.bw{background:#25d366;color:#fff;padding:5px 11px;font-size:.76rem}.bw:hover{background:#1db954}
+.sm{padding:5px 10px;font-size:.76rem}
+
+/* table */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.83rem}
+thead th{background:var(--cream);font-family:'DM Mono',monospace;font-size:.63rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);padding:8px 11px;text-align:left;border-bottom:2px solid var(--border);transition:background .3s}
+tbody tr{border-bottom:1px solid var(--border);transition:background .12s}
+tbody tr:hover{background:rgba(201,168,76,.08)}
+tbody td{padding:8px 11px;vertical-align:middle}
+.badge{display:inline-block;font-family:'DM Mono',monospace;font-size:.63rem;padding:3px 9px;border-radius:20px;font-weight:600}
+.bok{background:#d4edda;color:#2d6a3f}.bis{background:#fff3cd;color:#856404}.bov{background:#f8d7da;color:#842029}
+
+/* misc */
+.sb{display:flex;gap:8px;align-items:center;margin-bottom:13px}.sb input{flex:1}
+.al{padding:9px 14px;border-radius:5px;font-size:.83rem;font-weight:600;display:none}
+.al.show{display:block}
+.aok{background:#d4edda;color:#2d6a3f;border:1px solid #b8dfc6}
+.aer{background:#f8d7da;color:#842029;border:1px solid #f1aeb5}
+
+/* sql */
+#sqli{font-family:'DM Mono',monospace;font-size:.81rem;background:#1a1208;color:#e8c97a;border:none;padding:12px;width:100%;min-height:108px;border-radius:6px;resize:vertical}
+#sqlo{font-family:'DM Mono',monospace;font-size:.76rem;background:#0e0b04;color:#b8d4a8;padding:12px;border-radius:6px;min-height:76px;white-space:pre-wrap;overflow-x:auto;border-top:2px solid var(--gold);margin-top:10px}
+
+/* ━━━ SETTINGS ━━━ */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.srow{display:flex;flex-direction:column;gap:8px;padding:15px;background:var(--cream);border-radius:8px;border:1px solid var(--border);transition:background .3s}
+body.dark .srow{background:rgba(28,20,8,.8)}
+.slbl{font-family:'DM Mono',monospace;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);display:flex;align-items:center;gap:6px}
+.sdesc{font-family:'Caveat',cursive;font-size:.9rem;color:var(--text-muted)}
+.theme-toggle{display:flex;gap:8px;margin-top:4px}
+.tbtn{flex:1;padding:8px;border:1.5px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font-family:'Lora',serif;font-size:.81rem;cursor:pointer;transition:all .18s;text-align:center}
+.tbtn.active{border-color:var(--gold);background:rgba(201,168,76,.18);font-weight:600;color:var(--spine)}
+body.dark .tbtn.active{color:var(--gold-l)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:var(--border);outline:none;border:none;padding:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--gold);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.fs-lbs{display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:.64rem;color:var(--text-muted)}
+.pw-fields{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.pw-fields input{font-size:.84rem;padding:8px 10px}
+.pw-btn{margin-top:5px;padding:9px;border:none;border-radius:6px;cursor:pointer;background:var(--gold);color:var(--spine);font-family:'Playfair Display',serif;font-size:.9rem;font-weight:700;transition:all .18s}
+.pw-btn:hover{background:var(--gold-l)}
+.pw-msg{font-family:'Caveat',cursive;font-size:.95rem;min-height:20px;margin-top:4px}
+.snd-row{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.tog-wrap{display:flex;align-items:center;gap:10px}
+.tog{position:relative;width:44px;height:24px;background:var(--border);border-radius:12px;cursor:pointer;transition:background .25s}
+.tog.on{background:var(--gold)}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.tog.on::after{transform:translateX(20px)}
+.tog-lbl{font-family:'Lora',serif;font-size:.86rem;color:var(--ink)}
+
+@media(max-width:768px){
+  .shell{grid-template-columns:1fr}
+  nav{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:2px solid var(--border);padding:7px}
+  .sr{grid-template-columns:1fr 1fr}
+  .fg,.sg{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<!-- LOCK -->
+<div id="lock">
+  <div class="lock-box">
+    <span class="lock-icon">🔒</span>
+    <div class="lock-title">LibraryOS</div>
+    <div class="lock-sub">Enter your password to continue</div>
+    <input class="lock-input" type="password" id="lock-pass" maxlength="30"
+      placeholder="••••••••" onkeydown="if(event.key==='Enter')unlock()">
+    <div class="lock-hint">Default: <strong>library123</strong></div>
+    <button class="lock-btn" onclick="unlock()">🔓 &nbsp;Unlock</button>
+    <div class="lock-err" id="lock-err"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast">📖 &nbsp; Have a Nice Read, Librarian!</div>
+
+<!-- APP -->
+<div id="app">
+<header>
+  <span style="font-size:1.3rem">📚</span>
+  <h1>Library<em>OS</em></h1>
+  <div class="hdr-r">
+    <div id="dbs">⏳ Loading…</div>
+    <button class="icon-btn" onclick="go('settings')" title="Settings">⚙️</button>
+  </div>
+</header>
+
+<div class="shell">
+<nav>
+  <div class="sec">Main</div>
+  <button class="active" onclick="go('dashboard')"><span class="ic">🏛️</span>Dashboard</button>
+  <button onclick="go('books')"><span class="ic">📖</span>Books</button>
+  <button onclick="go('members')"><span class="ic">👤</span>Members</button>
+  <button onclick="go('issue')"><span class="ic">↗️</span>Issue Book</button>
+  <button onclick="go('returns')"><span class="ic">↩️</span>Returns</button>
+  <div class="sec">Tools</div>
+  <button onclick="go('overdue')"><span class="ic">⚠️</span>Overdue Alerts</button>
+  <button onclick="go('console')"><span class="ic">⌨️</span>SQL Console</button>
+  <button onclick="go('settings')"><span class="ic">⚙️</span>Settings</button>
+</nav>
+
+<main>
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page active">
+  <div class="ph">
+    <div class="pt">Dashboard</div>
+    <span id="dash-date" style="font-family:'DM Mono',monospace;font-size:.71rem;color:var(--text-muted)"></span>
+  </div>
+  <div class="sr">
+    <div class="sc"><div class="lb">Total Books</div><div class="vl" id="s-books">0</div></div>
+    <div class="sc"><div class="lb">Members</div><div class="vl" id="s-members">0</div></div>
+    <div class="sc"><div class="lb">Issued</div><div class="vl" id="s-issued">0</div></div>
+    <div class="sc"><div class="lb">Overdue</div><div class="vl" id="s-overdue" style="color:#f4a07a">0</div></div>
+  </div>
+  <div class="panel">
+    <h3>Recent Transactions</h3>
+    <div class="tw"><table>
+      <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Status</th></tr></thead>
+      <tbody id="recent-body"><tr><td colspan="5" style="text-align:center;color:#bbb;padding:18px">No transactions yet.</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- BOOKS -->
+<div id="page-books" class="page">
+  <div class="ph">
+    <div class="pt">Books Catalogue</div>
+    <button class="btn bg" onclick="sfx('click');tog('add-book-panel')">＋ Add Book</button>
+  </div>
+  <div id="add-book-panel" class="panel" style="display:none">
+    <h3>Add New Book</h3>
+    <div id="book-al" class="al"></div>
+    <div class="fg">
+      <div class="f"><label>Title *</label><input id="b-title" placeholder="Book title"></div>
+      <div class="f"><label>Author *</label><input id="b-author" placeholder="Author name"></div>
+      <div class="f"><label>ISBN</label><input id="b-isbn" placeholder="ISBN"></div>
+      <div class="f"><label>Genre</label>
+        <select id="b-genre">
+          <option value="">— Genre —</option>
+          <option>Fiction</option><option>Non-Fiction</option><option>Science</option>
+          <option>History</option><option>Biography</option><option>Technology</option>
+          <option>Philosophy</option><option>Poetry</option><option>Children</option>
+        </select>
+      </div>
+      <div class="f"><label>Publication Year</label><input id="b-year" type="number" placeholder="2024"></div>
+      <div class="f"><label>Copies</label><input id="b-copies" type="number" value="1" min="1"></div>
+    </div>
+    <div style="margin-top:13px;display:flex;gap:9px">
+      <button class="btn bp" onclick="addBook()">Save Book</button>
+      <button class="btn sm" style="background:var(--cream);color:var(--ink)" onclick="sfx('click');tog('add-book-panel')">Cancel</button>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="sb">
+      <input id="book-search" placeholder="Search title, author, genre…" oninput="loadBooks()">
+      <button class="btn sm bp" onclick="sfx('click');loadBooks()">Go</button>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>Title</th><th>Author</th><th>Genre</th><th>Year</th><th>Copies</th><th>Status</th><th></th></tr></thead>
+      <tbody id="books-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- MEMBERS -->
+<div id="page-members" class="page">
+  <div class="ph">
+    <div class="pt">Members</div>
+    <button class="btn bg" onclick="sfx('click');tog('add-member-panel')">＋ Add Member</button>
+  </div>
+  <div id="add-member-panel" class="panel" style="display:none">
+    <h3>Register Member</h3>
+    <div id="member-al" class="al"></div>
+    <div class="fg">
+      <div class="f"><label>Full Name *</label><input id="m-name" placeholder="Full name"></div>
+      <div class="f"><label>Phone (with country code) *</label><input id="m-phone" placeholder="+919876543210"></div>
+      <div class="f"><label>Email</label><input id="m-email" type="email" placeholder="email@example.com"></div>
+      <div class="f"><label>Member Type</label>
+        <select id="m-type">
+          <option>Student</option><option>Faculty</option><option>Staff</option><option>Public</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:13px;display:flex;gap:9px">
+      <button class="btn bp" onclick="addMember()">Register</button>
+      <button class="btn sm" style="background:var(--cream);color:var(--ink)" onclick="sfx('click');tog('add-member-panel')">Cancel</button>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="sb"><input id="member-search" placeholder="Search name or phone…" oninput="loadMembers()"></div>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Type</th><th>Holding</th><th></th></tr></thead>
+      <tbody id="members-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ISSUE -->
+<div id="page-issue" class="page">
+  <div class="ph"><div class="pt">Issue a Book</div></div>
+  <div class="panel">
+    <h3>Issue Form</h3>
+    <div id="issue-al" class="al"></div>
+    <div class="fg">
+      <div class="f"><label>Member *</label><select id="i-member"><option value="">— Choose member —</option></select></div>
+      <div class="f"><label>Book *</label><select id="i-book"><option value="">— Choose book —</option></select></div>
+      <div class="f"><label>Issue Date</label><input id="i-date" type="date"></div>
+      <div class="f"><label>Loan Period</label>
+        <select id="i-days">
+          <option value="7">7 days</option><option value="14" selected>14 days</option>
+          <option value="21">21 days</option><option value="30">30 days</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:13px"><button class="btn bp" onclick="issueBook()">📤 Issue Book</button></div>
+  </div>
+  <div class="panel">
+    <h3>Currently Issued</h3>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Status</th></tr></thead>
+      <tbody id="issued-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- RETURNS -->
+<div id="page-returns" class="page">
+  <div class="ph"><div class="pt">Return a Book</div></div>
+  <div id="return-al" class="al" style="display:none"></div>
+  <div class="panel">
+    <h3>Pending Returns</h3>
+    <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:13px">Fine = ₹2 per overdue day.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Fine ₹</th><th>Action</th></tr></thead>
+      <tbody id="returns-body"></tbody>
+    </table></div>
+  </div>
+  <div class="panel">
+    <h3>Return History</h3>
+    <div class="tw"><table>
+      <thead><tr><th>Member</th><th>Book</th><th>Returned On</th><th>Fine Paid ₹</th></tr></thead>
+      <tbody id="returned-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- OVERDUE -->
+<div id="page-overdue" class="page">
+  <div class="ph"><div class="pt">⚠️ Overdue Alerts</div></div>
+  <div class="panel">
+    <h3>Overdue Books — WhatsApp Reminder</h3>
+    <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:15px">Click <strong>📲 Send Alert</strong> to open WhatsApp with a pre-filled overdue message.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Member</th><th>Phone</th><th>Book</th><th>Due Date</th><th>Days Late</th><th>Fine ₹</th><th>Alert</th></tr></thead>
+      <tbody id="overdue-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- SQL CONSOLE -->
+<div id="page-console" class="page">
+  <div class="ph"><div class="pt">SQL Console</div></div>
+  <div class="panel">
+    <h3>Run Raw SQL</h3>
+    <textarea id="sqli" placeholder="SELECT * FROM books;&#10;&#10;-- Tables: books, members, transactions"></textarea>
+    <div style="margin-top:9px;display:flex;gap:7px;flex-wrap:wrap">
+      <button class="btn bp" onclick="sfx('click');runSQL()">▶ Run</button>
+      <button class="btn sm" style="background:var(--cream);color:var(--ink)" onclick="sfx('click');sqlSet('SELECT * FROM books;')">All Books</button>
+      <button class="btn sm" style="background:var(--cream);color:var(--ink)" onclick="sfx('click');sqlSet('SELECT * FROM members;')">All Members</button>
+      <button class="btn sm" style="background:var(--cream);color:var(--ink)" onclick="sfx('click');sqlSet('SELECT * FROM transactions;')">All Txns</button>
+      <button class="btn sm" style="background:var(--cream);color:var(--ink)" onclick="sfx('click');sqlSet(`SELECT b.title,m.name,m.phone,t.issue_date,t.due_date\nFROM transactions t\nJOIN books b ON t.book_id=b.id\nJOIN members m ON t.member_id=m.id\nWHERE t.returned=0 AND t.due_date<date('now');`)">Overdue</button>
+      <button class="btn sm" style="background:var(--cream);color:var(--ink)" onclick="sfx('click');sqlSet(`SELECT genre,COUNT(*) total,SUM(available_copies) avail\nFROM books GROUP BY genre ORDER BY total DESC;`)">Genre Stats</button>
+    </div>
+    <div id="sqlo">-- Output appears here</div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="page-settings" class="page">
+  <div class="ph"><div class="pt">⚙️ Settings</div></div>
+  <div class="sg">
+
+    <!-- Theme -->
+    <div class="srow">
+      <div class="slbl">🎨 Theme</div>
+      <div class="sdesc">Switch between light and dark mode</div>
+      <div class="theme-toggle">
+        <button class="tbtn active" id="theme-light" onclick="setTheme('light')">☀️ Light</button>
+        <button class="tbtn" id="theme-dark" onclick="setTheme('dark')">🌙 Dark</button>
+      </div>
+    </div>
+
+    <!-- Font Size -->
+    <div class="srow">
+      <div class="slbl">🔡 Font Size</div>
+      <div class="sdesc">Adjust text size across the app</div>
+      <input type="range" id="fs-slider" min="13" max="20" value="16"
+        oninput="setFontSize(this.value)" style="margin-top:8px">
+      <div class="fs-lbs"><span>Small</span><span id="fs-val">16px</span><span>Large</span></div>
+    </div>
+
+    <!-- Sound -->
+    <div class="srow">
+      <div class="slbl">🔊 Sound Effects</div>
+      <div class="sdesc">Toggle all sounds on or off</div>
+      <div class="snd-row">
+        <div class="tog-wrap">
+          <div class="tog on" id="sound-tog" onclick="toggleSound()"></div>
+          <span class="tog-lbl" id="sound-lbl">Sounds ON</span>
+        </div>
+        <button class="btn sm bp" onclick="sfx('success')">▶ Test</button>
+      </div>
+    </div>
+
+    <!-- Password -->
+    <div class="srow">
+      <div class="slbl">🔑 Change Password</div>
+      <div class="sdesc">Update your librarian password</div>
+      <div class="pw-fields">
+        <input type="password" id="pw-cur" placeholder="Current password">
+        <input type="password" id="pw-new" placeholder="New password (min 4 chars)">
+        <input type="password" id="pw-con" placeholder="Confirm new password">
+        <button class="pw-btn" onclick="changePassword()">Update Password</button>
+        <div class="pw-msg" id="pw-msg"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="panel" style="margin-top:2px">
+    <h3>About LibraryOS</h3>
+    <p style="font-size:.84rem;color:var(--text-muted);line-height:1.75">
+      LibraryOS is a single-file browser-based library management system powered by
+      <strong>SQLite (sql.js)</strong> — runs entirely in your browser, no server needed.
+      Core SQL features: <code>JOIN</code>, <code>CASE WHEN</code>, <code>julianday()</code>
+      for overdue detection, aggregate functions for stats, and parameterised queries throughout.
+      Settings (theme, font size, sound, password) persist via <code>localStorage</code>.
+    </p>
+  </div>
+</div>
+
+</main>
+</div>
+</div><!-- /app -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<script>
+/* ════════════════════════════════
+   DOODLE BACKGROUND
+════════════════════════════════ */
+(function(){
+  const c=document.getElementById('bg'),ctx=c.getContext('2d');
+  let W,H;
+  const resize=()=>{W=c.width=innerWidth;H=c.height=innerHeight};
+  resize();addEventListener('resize',resize);
+  const T=['book','openbook','quill','bookmark','star','glasses','magnify','pencil','scroll'];
+  const CL=['#2b1d0e','#c9a84c','#4a7c59','#b94a2c','#7a5c2a'];
+  const CD=['#c9a84c','#e8c97a','#4a7c59','#b94a2c','#a87c2a'];
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const pk=a=>a[Math.floor(Math.random()*a.length)];
+  class D{
+    constructor(){this.ini(true)}
+    ini(f){
+      this.x=rnd(0,innerWidth||1400);this.y=f?rnd(-80,innerHeight||900):-80;
+      this.t=pk(T);this.sz=rnd(24,52);this.a=rnd(-.5,.5);this.r=rnd(-.004,.004);
+      this.vy=rnd(.1,.34);this.vx=rnd(-.07,.07);this.al=rnd(.04,.11);
+    }
+    draw(){
+      ctx.save();ctx.globalAlpha=this.al;
+      const col=pk(document.body.classList.contains('dark')?CD:CL);
+      ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1.5;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.translate(this.x,this.y);ctx.rotate(this.a);const s=this.sz;
+      switch(this.t){
+        case'book':ctx.strokeRect(-s/2,-s*.35,s,s*.7);ctx.beginPath();ctx.moveTo(-s/2+s*.12,-s*.35);ctx.lineTo(-s/2+s*.12,s*.35);ctx.stroke();[-.15,0,.15].forEach(d=>{ctx.beginPath();ctx.moveTo(-s/2+s*.22,d*s);ctx.lineTo(s/2-s*.08,d*s);ctx.stroke()});break;
+        case'openbook':ctx.beginPath();ctx.moveTo(-s*.55,s*.2);ctx.quadraticCurveTo(-s*.28,-s*.28,0,s*.05);ctx.quadraticCurveTo(s*.28,-s*.28,s*.55,s*.2);ctx.moveTo(-s*.55,s*.2);ctx.lineTo(-s*.55,-s*.1);ctx.quadraticCurveTo(-s*.28,-s*.48,0,-s*.1);ctx.quadraticCurveTo(s*.28,-s*.48,s*.55,-s*.1);ctx.lineTo(s*.55,s*.2);ctx.moveTo(0,-s*.1);ctx.lineTo(0,s*.05);ctx.stroke();break;
+        case'quill':ctx.beginPath();ctx.moveTo(0,-s*.7);ctx.quadraticCurveTo(s*.5,-s*.25,0,s*.7);ctx.quadraticCurveTo(-s*.5,-s*.25,0,-s*.7);ctx.moveTo(0,-s*.15);ctx.lineTo(0,s*.7);ctx.stroke();break;
+        case'bookmark':ctx.beginPath();ctx.moveTo(-s*.25,-s*.5);ctx.lineTo(s*.25,-s*.5);ctx.lineTo(s*.25,s*.5);ctx.lineTo(0,s*.28);ctx.lineTo(-s*.25,s*.5);ctx.closePath();ctx.stroke();break;
+        case'star':ctx.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*2/5-Math.PI/2,b=a+Math.PI/5;i===0?ctx.moveTo(Math.cos(a)*s*.5,Math.sin(a)*s*.5):ctx.lineTo(Math.cos(a)*s*.5,Math.sin(a)*s*.5);ctx.lineTo(Math.cos(b)*s*.22,Math.sin(b)*s*.22)}ctx.closePath();ctx.stroke();break;
+        case'glasses':ctx.beginPath();ctx.arc(-s*.28,0,s*.24,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(s*.28,0,s*.24,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(-s*.04,0);ctx.lineTo(s*.04,0);ctx.stroke();ctx.beginPath();ctx.moveTo(-s*.52,0);ctx.lineTo(-s*.7,-s*.1);ctx.stroke();ctx.beginPath();ctx.moveTo(s*.52,0);ctx.lineTo(s*.7,-s*.1);ctx.stroke();break;
+        case'magnify':ctx.beginPath();ctx.arc(0,-s*.15,s*.3,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(s*.21,s*.1);ctx.lineTo(s*.5,s*.48);ctx.stroke();break;
+        case'pencil':ctx.beginPath();ctx.moveTo(-s*.08,-s*.5);ctx.lineTo(s*.08,-s*.5);ctx.lineTo(s*.08,s*.38);ctx.lineTo(0,s*.54);ctx.lineTo(-s*.08,s*.38);ctx.closePath();ctx.stroke();ctx.beginPath();ctx.moveTo(-s*.08,s*.22);ctx.lineTo(s*.08,s*.22);ctx.stroke();break;
+        case'scroll':ctx.beginPath();ctx.arc(0,-s*.35,s*.15,Math.PI,0);ctx.lineTo(s*.15,s*.35);ctx.arc(0,s*.35,s*.15,0,Math.PI);ctx.lineTo(-s*.15,-s*.35);ctx.stroke();[-.1,.05,.2].forEach(d=>{ctx.beginPath();ctx.moveTo(-s*.08,d*s*2.5);ctx.lineTo(s*.08,d*s*2.5);ctx.stroke()});break;
+      }
+      ctx.restore();
+    }
+    upd(){this.y+=this.vy;this.x+=this.vx;this.a+=this.r;if(this.y>(innerHeight||900)+80)this.ini(false)}
+  }
+  const pool=Array.from({length:42},()=>new D());
+  const loop=()=>{ctx.clearRect(0,0,W,H);pool.forEach(d=>{d.upd();d.draw()});requestAnimationFrame(loop)};
+  loop();
+})();
+
+/* ════════════════════════════════
+   SOUND ENGINE  (Web Audio API)
+════════════════════════════════ */
+let _ac=null,soundOn=true;
+function ac(){return _ac||(_ac=new(window.AudioContext||window.webkitAudioContext)())}
+function tone(f,type,vol,dur,delay=0){
+  if(!soundOn)return;
+  try{
+    const a=ac(),o=a.createOscillator(),g=a.createGain();
+    o.connect(g);g.connect(a.destination);
+    o.type=type;o.frequency.setValueAtTime(f,a.currentTime+delay);
+    g.gain.setValueAtTime(0,a.currentTime+delay);
+    g.gain.linearRampToValueAtTime(vol,a.currentTime+delay+.012);
+    g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+delay+dur);
+    o.start(a.currentTime+delay);o.stop(a.currentTime+delay+dur+.06);
+  }catch(e){}
+}
+const SFX={
+  click  (){tone(700,'sine',.1,.07)},
+  page   (){tone(850,'sine',.08,.06)},
+  unlock (){tone(523,'sine',.16,.2,0);tone(659,'sine',.15,.22,.1);tone(784,'sine',.18,.28,.2);tone(1047,'sine',.16,.4,.32)},
+  success(){tone(880,'sine',.16,.18,0);tone(1100,'sine',.18,.28,.16)},
+  error  (){tone(160,'sawtooth',.2,.14,0);tone(130,'sawtooth',.16,.18,.11)},
+  issue  (){tone(740,'sine',.15,.18,0);tone(988,'sine',.17,.28,.17)},
+  ret    (){tone(659,'sine',.14,.18,0);tone(784,'sine',.14,.2,.1);tone(988,'sine',.16,.32,.2)},
+  overdue(){[0,.18,.36].forEach(d=>{tone(440,'square',.12,.1,d);tone(330,'square',.09,.1,d+.06)})},
+  del    (){tone(180,'sine',.18,.2,0)},
+  save   (){tone(660,'sine',.13,.14,0);tone(880,'sine',.15,.2,.12)}
+};
+function sfx(n){if(SFX[n])SFX[n]()}
+
+/* ════════════════════════════════
+   LOCK
+════════════════════════════════ */
+let CUR_PW=localStorage.getItem('lib_pw')||'library123';
+
+function unlock(){
+  const inp=document.getElementById('lock-pass');
+  const err=document.getElementById('lock-err');
+  if(inp.value===CUR_PW){
+    sfx('unlock');
+    const lk=document.getElementById('lock');
+    lk.classList.add('lock-out');
+    setTimeout(()=>{
+      lk.style.display='none';
+      document.getElementById('app').classList.add('on');
+      showToast('📖 &nbsp; Have a Nice Read, Librarian!');
+      initDB();
+    },520);
+  } else {
+    sfx('error');
+    inp.classList.add('shake');
+    err.textContent='✖ Wrong password. Try again.';
+    inp.value='';
+    setTimeout(()=>{inp.classList.remove('shake');err.textContent=''},650);
+  }
+}
+
+/* ════════════════════════════════
+   TOAST
+════════════════════════════════ */
+function showToast(html){
+  const t=document.getElementById('toast');
+  t.innerHTML=html;t.classList.remove('show');void t.offsetWidth;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),4200);
+}
+
+/* ════════════════════════════════
+   SETTINGS
+════════════════════════════════ */
+function applySettings(){
+  const th=localStorage.getItem('lib_theme')||'light';
+  const fs=localStorage.getItem('lib_fs')||'16';
+  const sn=localStorage.getItem('lib_sound');
+  setTheme(th,true);setFontSize(fs,true);
+  if(sn==='off'){soundOn=false;document.getElementById('sound-tog').classList.remove('on');document.getElementById('sound-lbl').textContent='Sounds OFF'}
+}
+function setTheme(t,silent=false){
+  document.body.classList.toggle('dark',t==='dark');
+  document.getElementById('theme-light').classList.toggle('active',t==='light');
+  document.getElementById('theme-dark').classList.toggle('active',t==='dark');
+  localStorage.setItem('lib_theme',t);
+  if(!silent)sfx('click');
+}
+function setFontSize(v,silent=false){
+  document.documentElement.style.setProperty('--fs',v+'px');
+  document.getElementById('fs-val').textContent=v+'px';
+  document.getElementById('fs-slider').value=v;
+  localStorage.setItem('lib_fs',v);
+}
+function toggleSound(){
+  soundOn=!soundOn;
+  document.getElementById('sound-tog').classList.toggle('on',soundOn);
+  document.getElementById('sound-lbl').textContent=soundOn?'Sounds ON':'Sounds OFF';
+  localStorage.setItem('lib_sound',soundOn?'on':'off');
+  if(soundOn)sfx('click');
+}
+function changePassword(){
+  const cur=document.getElementById('pw-cur').value;
+  const nw=document.getElementById('pw-new').value;
+  const cn=document.getElementById('pw-con').value;
+  const msg=document.getElementById('pw-msg');
+  if(cur!==CUR_PW){sfx('error');msg.style.color='var(--rust)';msg.textContent='✖ Current password is wrong.';return}
+  if(nw.length<4){sfx('error');msg.style.color='var(--rust)';msg.textContent='✖ Min 4 characters required.';return}
+  if(nw!==cn){sfx('error');msg.style.color='var(--rust)';msg.textContent='✖ Passwords do not match.';return}
+  CUR_PW=nw;localStorage.setItem('lib_pw',nw);
+  sfx('save');msg.style.color='var(--sage)';msg.textContent='✓ Password updated!';
+  ['pw-cur','pw-new','pw-con'].forEach(id=>document.getElementById(id).value='');
+  setTimeout(()=>msg.textContent='',3000);
+}
+
+/* ════════════════════════════════
+   DATABASE
+════════════════════════════════ */
+let db=null;
+const tod=()=>new Date().toISOString().split('T')[0];
+const addD=(d,n)=>{const dt=new Date(d);dt.setDate(dt.getDate()+n);return dt.toISOString().split('T')[0]};
+
+async function initDB(){
+  const SQL=await initSqlJs({locateFile:f=>`https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}`});
+  db=new SQL.Database();
+  db.run(`
+    CREATE TABLE IF NOT EXISTS books(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,author TEXT NOT NULL,
+      isbn TEXT,genre TEXT,year INTEGER,
+      total_copies INTEGER DEFAULT 1,available_copies INTEGER DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS members(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,phone TEXT NOT NULL,
+      email TEXT,type TEXT DEFAULT 'Student',
+      joined TEXT DEFAULT (date('now'))
+    );
+    CREATE TABLE IF NOT EXISTS transactions(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      member_id INTEGER,book_id INTEGER,
+      issue_date TEXT,due_date TEXT,
+      return_date TEXT,fine REAL DEFAULT 0,returned INTEGER DEFAULT 0,
+      FOREIGN KEY(member_id) REFERENCES members(id),
+      FOREIGN KEY(book_id) REFERENCES books(id)
+    );
+  `);
+  document.getElementById('dbs').textContent='✅ SQLite Active';
+  document.getElementById('dash-date').textContent=
+    new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  applySettings();
+  refreshAll();
+}
+
+/* ════════════════════════════════
+   HELPERS
+════════════════════════════════ */
+function Q(sql,p=[]){
+  try{const s=db.prepare(sql);s.bind(p);const r=[];while(s.step())r.push(s.getAsObject());s.free();return r}catch(e){return[]}
+}
+function X(sql,p=[]){db.run(sql,p)}
+function al(id,msg,type='ok'){
+  const el=document.getElementById(id);
+  el.textContent=msg;el.className=`al a${type} show`;
+  setTimeout(()=>el.classList.remove('show'),3200);
+}
+function go(name){
+  sfx('page');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  [...document.querySelectorAll('nav button')].find(b=>b.getAttribute('onclick')?.includes(`go('${name}')`))?.classList.add('active');
+  rf(name);
+}
+function tog(id){const p=document.getElementById(id);p.style.display=p.style.display==='none'?'block':'none'}
+function refreshAll(){loadDash();loadBooks();loadMembers();loadIssueDrops();loadIssued();loadReturns();loadOverdue()}
+function rf(n){
+  if(n==='dashboard')loadDash();
+  if(n==='books')loadBooks();
+  if(n==='members')loadMembers();
+  if(n==='issue'){loadIssueDrops();loadIssued()}
+  if(n==='returns')loadReturns();
+  if(n==='overdue')loadOverdue();
+}
+
+/* ════════════════════════════════
+   DASHBOARD
+════════════════════════════════ */
+function loadDash(){
+  document.getElementById('s-books').textContent=Q('SELECT COUNT(*) c FROM books')[0]?.c??0;
+  document.getElementById('s-members').textContent=Q('SELECT COUNT(*) c FROM members')[0]?.c??0;
+  document.getElementById('s-issued').textContent=Q("SELECT COUNT(*) c FROM transactions WHERE returned=0")[0]?.c??0;
+  document.getElementById('s-overdue').textContent=Q("SELECT COUNT(*) c FROM transactions WHERE returned=0 AND due_date<date('now')")[0]?.c??0;
+  const rows=Q(`
+    SELECT m.name mn,b.title bt,t.issue_date,t.due_date,
+      CASE WHEN t.returned=1 THEN 'returned' WHEN t.due_date<date('now') THEN 'overdue' ELSE 'issued' END st
+    FROM transactions t
+    JOIN members m ON t.member_id=m.id JOIN books b ON t.book_id=b.id
+    ORDER BY t.id DESC LIMIT 8
+  `);
+  document.getElementById('recent-body').innerHTML=rows.length
+    ?rows.map(r=>`<tr><td>${r.mn}</td><td>${r.bt}</td><td>${r.issue_date}</td><td>${r.due_date}</td>
+      <td><span class="badge ${r.st==='returned'?'bok':r.st==='overdue'?'bov':'bis'}">${r.st.toUpperCase()}</span></td></tr>`).join('')
+    :'<tr><td colspan="5" style="text-align:center;color:#bbb;padding:18px">No transactions yet.</td></tr>';
+}
+
+/* ════════════════════════════════
+   BOOKS
+════════════════════════════════ */
+function loadBooks(){
+  const q=document.getElementById('book-search').value.trim();
+  const rows=Q(`SELECT * FROM books WHERE title LIKE ? OR author LIKE ? OR genre LIKE ? ORDER BY title`,
+    [`%${q}%`,`%${q}%`,`%${q}%`]);
+  document.getElementById('books-body').innerHTML=rows.length
+    ?rows.map(r=>`<tr>
+      <td style="font-family:'DM Mono',monospace;font-size:.75rem">${r.id}</td>
+      <td><strong>${r.title}</strong></td><td>${r.author}</td>
+      <td>${r.genre||'—'}</td><td>${r.year||'—'}</td>
+      <td>${r.available_copies}/${r.total_copies}</td>
+      <td><span class="badge ${r.available_copies>0?'bok':'bis'}">${r.available_copies>0?'AVAILABLE':'ALL ISSUED'}</span></td>
+      <td><button class="btn bd" onclick="delBook(${r.id})">Delete</button></td>
+    </tr>`).join('')
+    :'<tr><td colspan="8" style="text-align:center;color:#bbb;padding:18px">No books yet. Add one above!</td></tr>';
+}
+function addBook(){
+  const title=document.getElementById('b-title').value.trim();
+  const author=document.getElementById('b-author').value.trim();
+  if(!title||!author){sfx('error');al('book-al','Title and Author are required.','er');return}
+  const isbn=document.getElementById('b-isbn').value.trim();
+  const genre=document.getElementById('b-genre').value;
+  const year=parseInt(document.getElementById('b-year').value)||null;
+  const copies=parseInt(document.getElementById('b-copies').value)||1;
+  X('INSERT INTO books(title,author,isbn,genre,year,total_copies,available_copies)VALUES(?,?,?,?,?,?,?)',
+    [title,author,isbn,genre,year,copies,copies]);
+  sfx('success');
+  al('book-al',`✓ "${title}" added! Have a nice read 📖`,'ok');
+  showToast(`📖 &nbsp; "<em>${title}</em>" is now in the library!`);
+  ['b-title','b-isbn','b-author','b-year'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('b-genre').value='';document.getElementById('b-copies').value=1;
+  loadBooks();loadDash();
+}
+function delBook(id){
+  const a=Q('SELECT COUNT(*) c FROM transactions WHERE book_id=? AND returned=0',[id])[0]?.c;
+  if(a>0){sfx('error');alert('Cannot delete: this book has active issues.');return}
+  if(!confirm('Delete this book permanently?'))return;
+  sfx('del');X('DELETE FROM books WHERE id=?',[id]);loadBooks();loadDash();
+}
+
+/* ════════════════════════════════
+   MEMBERS
+════════════════════════════════ */
+function loadMembers(){
+  const q=document.getElementById('member-search').value.trim();
+  const rows=Q(`
+    SELECT m.*,COUNT(CASE WHEN t.returned=0 THEN 1 END) held
+    FROM members m LEFT JOIN transactions t ON t.member_id=m.id
+    WHERE m.name LIKE ? OR m.phone LIKE ?
+    GROUP BY m.id ORDER BY m.name
+  `,[`%${q}%`,`%${q}%`]);
+  document.getElementById('members-body').innerHTML=rows.length
+    ?rows.map(r=>`<tr>
+      <td style="font-family:'DM Mono',monospace;font-size:.75rem">${r.id}</td>
+      <td><strong>${r.name}</strong></td>
+      <td style="font-family:'DM Mono',monospace">${r.phone}</td>
+      <td>${r.email||'—'}</td>
+      <td><span class="badge bok">${r.type}</span></td>
+      <td>${r.held}</td>
+      <td><button class="btn bd" onclick="delMember(${r.id})">Remove</button></td>
+    </tr>`).join('')
+    :'<tr><td colspan="7" style="text-align:center;color:#bbb;padding:18px">No members yet.</td></tr>';
+}
+function addMember(){
+  const name=document.getElementById('m-name').value.trim();
+  const phone=document.getElementById('m-phone').value.trim();
+  if(!name||!phone){sfx('error');al('member-al','Name and Phone are required.','er');return}
+  const email=document.getElementById('m-email').value.trim();
+  const type=document.getElementById('m-type').value;
+  X('INSERT INTO members(name,phone,email,type)VALUES(?,?,?,?)',[name,phone,email,type]);
+  sfx('success');al('member-al','✓ Member registered!','ok');
+  ['m-name','m-phone','m-email'].forEach(id=>document.getElementById(id).value='');
+  loadMembers();loadDash();loadIssueDrops();
+}
+function delMember(id){
+  const a=Q('SELECT COUNT(*) c FROM transactions WHERE member_id=? AND returned=0',[id])[0]?.c;
+  if(a>0){sfx('error');alert('Cannot remove: member has unreturned books.');return}
+  if(!confirm('Remove this member?'))return;
+  sfx('del');X('DELETE FROM members WHERE id=?',[id]);loadMembers();loadDash();
+}
+
+/* ════════════════════════════════
+   ISSUE
+════════════════════════════════ */
+function loadIssueDrops(){
+  const ms=Q('SELECT id,name FROM members ORDER BY name');
+  const bs=Q('SELECT id,title FROM books WHERE available_copies>0 ORDER BY title');
+  document.getElementById('i-member').innerHTML='<option value="">— Choose member —</option>'+ms.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
+  document.getElementById('i-book').innerHTML='<option value="">— Choose book —</option>'+bs.map(b=>`<option value="${b.id}">${b.title}</option>`).join('');
+  document.getElementById('i-date').value=tod();
+}
+function issueBook(){
+  const mid=document.getElementById('i-member').value;
+  const bid=document.getElementById('i-book').value;
+  const idate=document.getElementById('i-date').value;
+  const days=parseInt(document.getElementById('i-days').value);
+  if(!mid||!bid){sfx('error');al('issue-al','Please select both member and book.','er');return}
+  const due=addD(idate,days);
+  X('INSERT INTO transactions(member_id,book_id,issue_date,due_date,returned)VALUES(?,?,?,?,0)',[mid,bid,idate,due]);
+  X('UPDATE books SET available_copies=available_copies-1 WHERE id=?',[bid]);
+  const mname=Q('SELECT name FROM members WHERE id=?',[mid])[0]?.name||'Reader';
+  const btitle=Q('SELECT title FROM books WHERE id=?',[bid])[0]?.title||'the book';
+  sfx('issue');
+  al('issue-al',`✓ "${btitle}" issued to ${mname}. Due: ${due}`,'ok');
+  showToast(`📖 &nbsp; Have a Nice Read, <em>${mname}</em>! Enjoy "${btitle}"`);
+  loadIssueDrops();loadIssued();loadDash();
+}
+function loadIssued(){
+  const rows=Q(`
+    SELECT m.name mn,b.title bt,t.issue_date,t.due_date,
+      CASE WHEN t.due_date<date('now') THEN 'overdue' ELSE 'issued' END st
+    FROM transactions t
+    JOIN members m ON t.member_id=m.id JOIN books b ON t.book_id=b.id
+    WHERE t.returned=0 ORDER BY t.due_date
+  `);
+  document.getElementById('issued-body').innerHTML=rows.length
+    ?rows.map((r,i)=>`<tr><td>${i+1}</td><td>${r.mn}</td><td>${r.bt}</td>
+      <td>${r.issue_date}</td><td>${r.due_date}</td>
+      <td><span class="badge ${r.st==='overdue'?'bov':'bis'}">${r.st.toUpperCase()}</span></td></tr>`).join('')
+    :'<tr><td colspan="6" style="text-align:center;color:#bbb;padding:18px">No active issues.</td></tr>';
+}
+
+/* ════════════════════════════════
+   RETURNS
+════════════════════════════════ */
+function loadReturns(){
+  const rows=Q(`
+    SELECT t.id,m.name mn,b.title bt,b.id bid,t.issue_date,t.due_date,
+      CAST(MAX(0,(julianday('now')-julianday(t.due_date))*2) AS INTEGER) fine
+    FROM transactions t
+    JOIN members m ON t.member_id=m.id JOIN books b ON t.book_id=b.id
+    WHERE t.returned=0 ORDER BY t.due_date
+  `);
+  document.getElementById('returns-body').innerHTML=rows.length
+    ?rows.map(r=>`<tr><td>${r.mn}</td><td>${r.bt}</td><td>${r.issue_date}</td><td>${r.due_date}</td>
+      <td style="font-family:'DM Mono',monospace">₹${r.fine}</td>
+      <td><button class="btn bs" onclick="doReturn(${r.id},${r.bid},${r.fine})">↩ Return</button></td></tr>`).join('')
+    :'<tr><td colspan="6" style="text-align:center;color:#bbb;padding:18px">No pending returns.</td></tr>';
+  const hist=Q(`
+    SELECT m.name mn,b.title bt,t.return_date,t.fine
+    FROM transactions t JOIN members m ON t.member_id=m.id JOIN books b ON t.book_id=b.id
+    WHERE t.returned=1 ORDER BY t.return_date DESC LIMIT 20
+  `);
+  document.getElementById('returned-body').innerHTML=hist.length
+    ?hist.map(r=>`<tr><td>${r.mn}</td><td>${r.bt}</td><td>${r.return_date}</td>
+      <td style="font-family:'DM Mono',monospace">₹${r.fine||0}</td></tr>`).join('')
+    :'<tr><td colspan="4" style="text-align:center;color:#bbb;padding:18px">No history yet.</td></tr>';
+}
+function doReturn(id,bid,fine){
+  X("UPDATE transactions SET returned=1,return_date=date('now'),fine=? WHERE id=?",[fine,id]);
+  X('UPDATE books SET available_copies=available_copies+1 WHERE id=?',[bid]);
+  sfx('ret');
+  const ra=document.getElementById('return-al');
+  ra.textContent=`✓ Book returned. Fine collected: ₹${fine}`;
+  ra.className='al aok show';ra.style.display='block';
+  setTimeout(()=>{ra.classList.remove('show');ra.style.display='none'},3000);
+  loadReturns();loadDash();
+}
+
+/* ════════════════════════════════
+   OVERDUE
+════════════════════════════════ */
+function loadOverdue(){
+  const rows=Q(`
+    SELECT m.name mn,m.phone ph,b.title bt,t.due_date,
+      CAST(julianday('now')-julianday(t.due_date) AS INTEGER) dl,
+      CAST((julianday('now')-julianday(t.due_date))*2 AS INTEGER) fine
+    FROM transactions t
+    JOIN members m ON t.member_id=m.id JOIN books b ON t.book_id=b.id
+    WHERE t.returned=0 AND t.due_date<date('now')
+    ORDER BY dl DESC
+  `);
+  document.getElementById('overdue-body').innerHTML=rows.length
+    ?rows.map(r=>{
+      const phone=r.ph.replace(/[^0-9]/g,'');
+      const waMsg=encodeURIComponent(`📚 LibraryOS Reminder\n\nDear ${r.mn},\n\nThe book *"${r.bt}"* was due on ${r.due_date} and is now *${Math.max(0,r.dl)} day(s) overdue*.\n\nAccrued fine: ₹${Math.max(0,r.fine)}\n\nPlease return it at your earliest convenience.\n\n— Library Management`);
+      return `<tr>
+        <td><strong>${r.mn}</strong></td>
+        <td style="font-family:'DM Mono',monospace">${r.ph}</td>
+        <td>${r.bt}</td><td>${r.due_date}</td>
+        <td style="color:var(--rust);font-weight:600">${Math.max(0,r.dl)} days</td>
+        <td style="font-family:'DM Mono',monospace;color:var(--rust)">₹${Math.max(0,r.fine)}</td>
+        <td><a href="https://wa.me/${phone}?text=${waMsg}" target="_blank" class="btn bw" onclick="sfx('overdue')">📲 Send Alert</a></td>
+      </tr>`;
+    }).join('')
+    :'<tr><td colspan="7" style="text-align:center;color:var(--sage);font-weight:600;padding:18px">✓ No overdue books!</td></tr>';
+}
+
+/* ════════════════════════════════
+   SQL CONSOLE
+════════════════════════════════ */
+function runSQL(){
+  const sql=document.getElementById('sqli').value.trim();
+  const out=document.getElementById('sqlo');
+  if(!sql)return;
+  try{
+    const res=db.exec(sql);sfx('success');
+    if(!res.length){out.textContent='-- Query executed. No rows returned.';return}
+    let text='';
+    res.forEach(r=>{
+      const cols=r.columns;
+      const cw=cols.map(c=>Math.max(c.length,8));
+      r.values.forEach(row=>row.forEach((v,i)=>{if(String(v??'').length>cw[i])cw[i]=Math.min(String(v).length,38)}));
+      const hdr=cols.map((c,i)=>c.padEnd(cw[i])).join(' | ');
+      const div=cw.map(w=>'-'.repeat(w)).join('-+-');
+      const rows=r.values.map(row=>row.map((v,i)=>String(v??'NULL').padEnd(cw[i])).join(' | ')).join('\n');
+      text+=`${hdr}\n${div}\n${rows}\n\n(${r.values.length} row${r.values.length!==1?'s':''} returned)\n`;
+    });
+    out.textContent=text;
+  }catch(e){
+    sfx('error');out.textContent='-- ERROR: '+e.message;
+    out.style.color='#f4a07a';setTimeout(()=>out.style.color='#b8d4a8',2000);
+  }
+}
+function sqlSet(sql){document.getElementById('sqli').value=sql;runSQL()}
+</script>
+</body>
+</html>
